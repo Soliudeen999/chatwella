@@ -1,0 +1,35 @@
+<?php
+
+namespace {{ namespace }};
+
+{{ factoryImport }}
+use Illuminate\Database\Eloquent\Model;
+use App\Utils\Traits\CustomPagingSize;
+use App\Utils\Traits\HasFilter;
+use App\Utils\Traits\HasSearch;
+use App\Utils\Traits\HasSort;
+
+class {{ class }} extends Model
+{
+    {{ factory }}
+    use CustomPagingSize,
+        HasFilter,
+        HasSearch,
+        HasSort;
+
+    protected $guarded = [
+        'id', 'created_at', 'updated_at',
+    ];
+
+    protected $filterables = [
+        'created_at'
+    ];
+
+    protected $searchables = [
+        'created_at'
+    ];
+
+    protected $sortables = [
+        'created_at'
+    ];
+}

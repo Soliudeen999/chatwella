@@ -1,13 +1,21 @@
 {
     "agents": [
-        "cursor"
+        "cursor",
+        "copilot"
     ],
     "guidelines": true,
     "mcp": true,
     "nightwatch_mcp": false,
+    "packages": [
+        "spatie/laravel-responsecache",
+        "spatie/laravel-medialibrary"
+    ],
     "sail": false,
     "skills": [
         "laravel-best-practices",
-        "pest-testing"
+        "pest-testing",
+        "tailwindcss-development",
+        "medialibrary-development",
+        "responsecache-development"
     ]
 }

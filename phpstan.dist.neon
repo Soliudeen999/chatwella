@@ -1,0 +1,24 @@
+parameters:
+    level: 6
+    paths:
+        - app/
+        - bootstrap/
+        - config/
+        - resources/
+        - routes/
+        - tests/
+
+    ignoreErrors:
+        -
+            identifier: missingType.generics
+        -
+            identifier: missingType.iterableValue
+        -
+            identifier: method.unresolvableReturnType
+        # Ignore mock method calls in tests
+        -
+            identifier: method.notFound
+            paths:
+                - tests/
+
+    treatPhpDocTypesAsCertain: false

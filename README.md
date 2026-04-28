@@ -1,58 +1,233 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# ChatWella
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+ChatWella is a multi-channel social inbox and ticketing platform built for support teams.
+It connects WhatsApp, Facebook, and Instagram conversations, turns them into tickets, and routes work based on role-driven access.
 
-## About Laravel
+## API Response JSON Structure
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+All API responses follow a common envelope using `status`, `message`, and optional payload keys.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+### 200 OK (Success)
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
-
-## Learning Laravel
-
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
-
-```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+```json
+{
+	"status": true,
+	"message": "Request Completed",
+	"data": {}
+}
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+### 201 Created (Success)
 
-## Contributing
+```json
+{
+	"status": true,
+	"message": "Resource created successfully",
+	"data": {}
+}
+```
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+### 204 No Content
 
-## Code of Conduct
+```json
+{
+	"status": true,
+	"message": "Request Completed"
+}
+```
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+### Error Responses (4xx / 5xx)
 
-## Security Vulnerabilities
+```json
+{
+	"status": false,
+	"message": "Error Occurred",
+	"data": {}
+}
+```
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+### Validation Error (422)
+
+```json
+{
+	"status": false,
+	"message": "Please check your input and try again.",
+	"errors": {
+		"field": [
+			"The field is required."
+		]
+	}
+}
+```
+
+Typical status codes used by this API:
+
+- `200` OK
+- `201` Created
+- `204` No Content
+- `400` Bad Request
+- `401` Unauthorized
+- `403` Forbidden
+- `404` Not Found
+- `422` Unprocessable Entity
+- `429` Too Many Requests
+- `500` Internal Server Error
+
+## Product Goal
+
+Build a secure, team-based support system where:
+
+- `superadmin`, `admin`, and `staff` have clear responsibilities.
+- `admin` and `superadmin` can connect social channels using OAuth2.
+- Social access tokens are long-lived and auto-refreshed before expiry.
+- Staff can pick new tickets and become the owner.
+- Picked tickets are visible to the assigned staff member, admins, and superadmins only.
+- Admins can monitor ownership, assign, reassign, archive, and manage staffing.
+- Only superadmins can invite every role type; admins can invite staff only.
+
+## Core User Story
+
+As a support organization, we want to:
+
+1. Manage multiple user types: `superadmin`, `admin`, `staff`.
+2. Allow admins and superadmins to connect WhatsApp, Facebook, and Instagram via OAuth2.
+3. Keep tokens long-lived and refreshed automatically with no manual intervention.
+4. Let staff view new incoming social conversations and claim tickets.
+5. Restrict ticket visibility after assignment to:
+	 - the assigned staff,
+	 - all admins,
+	 - all superadmins.
+6. Let staff continue ticket conversations, resolve, and archive tickets.
+7. Let admins view all tickets, ownership status, and perform assign/reassign actions.
+8. Let superadmins invite all role types, while admins invite staff only.
+
+## Roles and Permissions
+
+| Action | Superadmin | Admin | Staff |
+| --- | --- | --- | --- |
+| Connect social channels (OAuth2) | Yes | Yes | No |
+| View all tickets | Yes | Yes | No |
+| View assigned tickets | Yes | Yes | Yes |
+| Claim new ticket | Yes | Yes | Yes |
+| Assign/Reassign ticket | Yes | Yes | No |
+| Continue conversation on owned ticket | Yes | Yes | Yes |
+| Archive ticket | Yes | Yes | Yes (owned only) |
+| Invite staff users | Yes | Yes | No |
+| Invite admin users | Yes | No | No |
+| Invite superadmin users | Yes | No | No |
+
+## Ticket Lifecycle
+
+Tickets move through these states:
+
+`new -> assigned -> resolved -> archived`
+
+Rules:
+
+- All new social conversations enter as `new` tickets.
+- When a staff member picks a ticket, it becomes `assigned` and ownership is recorded.
+- Assigned tickets are hidden from other staff members who are not owners.
+- Conversation updates continue on the same ticket until `resolved`.
+- Resolved tickets can be archived for long-term storage and reporting.
+
+## Visibility and Assignment Rules
+
+- `superadmin` and `admin` always see all tickets.
+- `staff` sees:
+	- all `new` unassigned tickets (to pick from), and
+	- tickets currently assigned to them.
+- Once a staff member claims a ticket, other staff users lose access to it.
+- Admins can assign or reassign tickets at any time.
+
+## Social OAuth2 and Token Management
+
+Supported channels:
+
+- WhatsApp
+- Facebook
+- Instagram
+- Tiktok
+
+OAuth2 requirements:
+
+- Use OAuth2 authorization flow for account connection.
+- Store per-channel credentials securely:
+	- `access_token`
+	- `refresh_token`
+	- `expires_at`
+- Use long-lived tokens whenever platform APIs support them.
+- Run automatic token refresh jobs before expiration.
+- If refresh fails, mark connection as degraded and notify admins.
+
+## Invitation Rules
+
+- `superadmin` can invite `superadmin`, `admin`, and `staff`.
+- `admin` can invite `staff` only.
+- `staff` cannot invite users.
+
+## Architecture Intent
+
+This application follows a layered Laravel backend architecture:
+
+- Controller: request validation + authorization + response.
+- Service: business flow orchestration.
+- Action: focused, reusable units for non-trivial operations.
+
+Additional principles:
+
+- Policy/Gate-based authorization for all protected actions.
+- Resource/ResourceCollection responses for API consistency.
+- Queue-based background processing for token refresh and integrations.
+- Caching and eager loading for performance-sensitive endpoints.
+
+## Non-Functional Expectations
+
+- Secure token storage and strict role checks.
+- No cross-staff ticket leakage after assignment.
+- Reliable token refresh with retries and observability.
+- Auditability of ownership, assignment, and reassignment actions.
+- Scalable handling for high-volume social conversations.
+
+## Suggested Success Criteria
+
+1. Admin connects each social channel in under 2 minutes.
+2. Tokens refresh automatically without user action.
+3. Staff can claim a `new` ticket and become exclusive owner among staff users.
+4. Admin can reassign any assigned ticket instantly.
+5. Superadmin can invite all role types; admin invitation is limited to staff.
+
+## Tech Stack
+
+- PHP 8.4
+- Laravel 13
+- Laravel Sanctum
+- Laravel Reverb
+- Pest for testing
+- Tailwind CSS 4
+
+## Local Development
+
+```bash
+composer install
+npm install
+cp .env.example .env
+php artisan key:generate
+php artisan migrate
+npm run dev
+```
+
+If frontend assets do not appear, run:
+
+```bash
+npm run build
+```
+
+## Testing
+
+```bash
+php artisan test --compact
+```
 
 ## License
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+This project is private and intended for internal development unless stated otherwise.

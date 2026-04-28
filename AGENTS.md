@@ -1,4 +1,238 @@
 <laravel-boost-guidelines>
+=== .ai/my-custom-laravel-code-rule rules ===
+
+1. Architecture Rule (STRICT)
+
+Every feature MUST follow:
+
+Controller → Service → Action (if needed)
+✅ Responsibilities
+Controller
+Thin layer
+Handles:
+Request validation (via Request Class)
+Authorization (Policy)
+Returns Resource or ResourceCollection where necessary
+
+public function store(StoreTicketRequest $request): JsonResponse
+ {
+     Gate::authorize('create', Content::class);
+
+     $content = $this->contentService->storeContent(
+         $request->validated(),
+     );
+
+     return Response::success(
+         data: ContentResource::make($content),
+         message: 'Content created successfully'
+     );
+ }
+
+Service Class
+Business logic orchestration
+Calls Actions
+Handles transactions if needed
+class TicketService
+{
+    public function create(array $data)
+    {
+        return DB::transaction(function () use ($data) {
+            return app(CreateTicketAction::class)->execute($data);
+        });
+    }
+}
+
+Action Class (MANDATORY if logic > 20 lines)
+Single responsibility
+Reusable
+No HTTP concerns
+class CreateTicketAction
+{
+    public function execute(array $data)
+    {
+        return Ticket::create($data);
+    }
+}
+
+📥 2. Request Validation Rule (STRICT)
+NEVER validate inside controller
+ALWAYS use:
+Requests/Feature/ActionRequest.php
+
+Example:
+namespace App/Http/Requests/Ticket/StoreTicketRequest
+class StoreTicketRequest extends FormRequest
+{
+    public function rules(): array
+    {
+        return [
+            'message' => ['required', 'string'],
+            'platform' => ['required', 'in:whatsapp,facebook,instagram'],
+        ];
+    }
+}
+ALWAY USE POLICY and GATE for checking authorization inside controller. 
+OONLY pass validated and healthy data to service class methods
+
+📤 3. Response Rule (STRICT)
+ALWAYS return Resource or ResourceCollection
+EXCEPTION: 204 No Content
+return new TicketResource($ticket);
+🧱 4. Model Rule (AUTO SCAFFOLD)
+
+Every new model MUST include:
+
+Traits:
+HasFilter
+HasSearch
+HasSort
+CustomPagingSize
+Also MUST generate:
+Observer
+Policy
+🔥 Mandatory After Model Creation
+php artisan make:observer TicketObserver --model=Ticket
+php artisan make:policy TicketPolicy --model=Ticket
+🔐 5. Authorization Rule
+MUST use Policies (no inline auth logic)
+Gate::authorize('viewAny', Content::class);
+
+👥 6. User Roles & Permissions Design
+Roles:
+superadmin
+admin
+staff
+Rules:
+Action	superadmin	admin	staff
+Invite users	✅ All	❌	❌
+Invite staff	✅	✅	❌
+Connect social accounts	✅	✅	❌
+View all tickets	✅	✅	❌
+Assign tickets	✅	✅	❌
+Work on assigned tickets	✅	✅	✅
+💬 7. Ticket System Rules
+Ticket Lifecycle
+new → assigned → resolved → archived
+Assignment Logic
+When staff picks ticket:
+Assign to staff
+Visible ONLY to:
+Assigned staff
+Admins
+Superadmins
+Query Scope Example
+public function scopeVisibleTo($query, $user)
+{
+    if ($user->isSuperAdmin() || $user->isAdmin()) {
+        return $query;
+    }
+
+    return $query->where('assigned_to', $user->id);
+}
+🔗 8. Social Integration Rule (CRITICAL)
+
+Platforms:
+
+WhatsApp
+Facebook
+Instagram
+Tiktok
+Requirements:
+Use OAuth2
+Store:
+access_token
+refresh_token
+expires_at
+MUST Implement:
+Token Auto Refresh System
+Background job (queue)
+class RefreshSocialTokenJob implements ShouldQueue
+{
+    public function handle()
+    {
+        if ($token->isExpired()) {
+            // refresh logic
+        }
+    }
+}
+
+⚡ 9. Performance Rule
+Use:
+Eager loading
+Indexes on: all necessary table columns 
+Use php enum class for Model attributes with enum values
+NEVER:
+Loop queries (N+1)
+$table->enum field on db migrations
+
+Register all routes to use Laravel Response Cache package
+Route::prefix('examinations')->middleware('cacheResponse:300,examinations')
+        ->group(function (): void {
+            Route::get('/{examination}/sections/{section}/questions', [ExaminationSectionController::class, 'getAllQuestions'])
+                ->name('examinations.get-all-questions');
+            Route::post('/{examination}/sections/{section}/questions', [ExaminationSectionController::class, 'addQuestions'])
+                ->name('examinations.all-questions');
+        });
+    Route::apiResource('examinations.sections', ExaminationSectionController::class);
+
+    Route::apiResource('exam-templates', ExaminationTemplateController::class)
+        ->parameters(['exam-templates' => 'template'])
+        ->middleware('cacheResponse:300,exam_templates');
+
+    // Inquiries Routes
+    Route::post('inquiries/{inquirableType}/{inquirableId}', [InquiryController::class, 'storeUsingUrlInquirable'])
+        ->whereIn('inquirableType', InquirableType::cases())
+        ->whereNumber('inquirableId');
+
+📦 10. Naming Convention Rule
+Layer	Format
+Controller	TicketController
+Service	TicketService
+Action	CreateTicketAction
+Request	StoreTicketRequest
+Resource	TicketResource
+🧪 11. Testing Rule (IMPORTANT)
+Every Service MUST be testable
+Mock Actions where needed
+
+🔁 13. Pagination Rule
+ALWAYS return:
+{
+  "data": [],
+  "pagination": {}
+}
+
+(Use your ResourceCollection — perfect already 👍)
+
+🧠 14. Developer Enforcement Rules (VERY IMPORTANT)
+
+❌ DO NOT:
+
+Put logic in controllers
+Skip Request classes
+Return raw models
+Mix responsibilities
+
+✅ ALWAYS:
+
+Use DI (app() or constructor)
+Keep methods small
+Extract large logic to Actions
+💡 15. Bonus (Highly Recommended)
+Register Policies, Observers and MorphMap
+Write modular code 
+Use my define response methods (ResponseMacro) very well
+
+Add:
+Event-driven system:
+TicketAssigned
+MessageReceived/NewMessage
+Broacast Events privately and publicly when needed
+
+Queue workers for:
+Social sync
+Notifications
+
 === foundation rules ===
 
 # Laravel Boost Guidelines
@@ -9,15 +243,20 @@ The Laravel Boost guidelines are specifically curated by Laravel maintainers for
 
 This application is a Laravel application and its main Laravel ecosystems package & versions are below. You are an expert with them all. Ensure you abide by these specific packages & versions.
 
-- php - 8.5
+- php - 8.4
 - laravel/framework (LARAVEL) - v13
 - laravel/prompts (PROMPTS) - v0
+- laravel/reverb (REVERB) - v1
+- laravel/sanctum (SANCTUM) - v4
 - laravel/boost (BOOST) - v2
 - laravel/mcp (MCP) - v0
 - laravel/pail (PAIL) - v1
 - laravel/pint (PINT) - v1
+- laravel/telescope (TELESCOPE) - v5
 - pestphp/pest (PEST) - v4
 - phpunit/phpunit (PHPUNIT) - v12
+- rector/rector (RECTOR) - v1
+- tailwindcss (TAILWINDCSS) - v4
 
 ## Skills Activation
 
@@ -25,6 +264,9 @@ This project has domain-specific skills available. You MUST activate the relevan
 
 - `laravel-best-practices` — Apply this skill whenever writing, reviewing, or refactoring Laravel PHP code. This includes creating or modifying controllers, models, migrations, form requests, policies, jobs, scheduled commands, service classes, and Eloquent queries. Triggers for N+1 and query performance issues, caching strategies, authorization and security patterns, validation, error handling, queue and job configuration, route definitions, and architectural decisions. Also use for Laravel code reviews and refactoring existing Laravel code to follow best practices. Covers any task involving Laravel backend PHP code patterns.
 - `pest-testing` — Use this skill for Pest PHP testing in Laravel projects only. Trigger whenever any test is being written, edited, fixed, or refactored — including fixing tests that broke after a code change, adding assertions, converting PHPUnit to Pest, adding datasets, and TDD workflows. Always activate when the user asks how to write something in Pest, mentions test files or directories (tests/Feature, tests/Unit, tests/Browser), or needs browser testing, smoke testing multiple pages for JS errors, or architecture tests. Covers: it()/expect() syntax, datasets, mocking, browser testing (visit/click/fill), smoke testing, arch(), Livewire component tests, RefreshDatabase, and all Pest 4 features. Do not use for factories, seeders, migrations, controllers, models, or non-test PHP code.
+- `tailwindcss-development` — Always invoke when the user's message includes 'tailwind' in any form. Also invoke for: building responsive grid layouts (multi-column card grids, product grids), flex/grid page structures (dashboards with sidebars, fixed topbars, mobile-toggle navs), styling UI components (cards, tables, navbars, pricing sections, forms, inputs, badges), adding dark mode variants, fixing spacing or typography, and Tailwind v3/v4 work. The core use case: writing or fixing Tailwind utility classes in HTML templates (Blade, JSX, Vue). Skip for backend PHP logic, database queries, API routes, JavaScript with no HTML/CSS component, CSS file audits, build tool configuration, and vanilla CSS.
+- `medialibrary-development` — Build and work with spatie/laravel-medialibrary features including associating files with Eloquent models, defining media collections and conversions, generating responsive images, and retrieving media URLs and paths.
+- `responsecache-development` — Cache entire HTTP responses using spatie/laravel-responsecache, including standard caching, flexible (stale-while-revalidate) caching, cache profiles, replacers, and selective cache clearing.
 
 ## Conventions
 
@@ -96,6 +338,7 @@ This project has domain-specific skills available. You MUST activate the relevan
 
 # PHP
 
+- Always declare `declare(strict_types=1);` at the top of every `.php` file.
 - Always use curly braces for control structures, even for single-line bodies.
 - Use PHP 8 constructor property promotion: `public function __construct(public GitHub $github) { }`. Do not leave empty zero-parameter `__construct()` methods unless the constructor is private.
 - Use explicit return type declarations and type hints for all method parameters: `function isAccessible(User $user, ?string $path = null): bool`
@@ -109,6 +352,13 @@ This project has domain-specific skills available. You MUST activate the relevan
 
 - The application is served by Laravel Herd at `https?://[kebab-case-project-dir].test`. Use the `get-absolute-url` tool to generate valid URLs. Never run commands to serve the site. It is always available.
 - Use the `herd` CLI to manage services, PHP versions, and sites (e.g. `herd sites`, `herd services:start <service>`, `herd php:list`). Run `herd list` to discover all available commands.
+
+=== tests rules ===
+
+# Test Enforcement
+
+- Every change must be programmatically tested. Write a new test or update an existing test, then run the affected tests to make sure they pass.
+- Run the minimum number of tests needed to ensure code quality and speed. Use `php artisan test --compact` with a specific filename or filter.
 
 === laravel/core rules ===
 
@@ -154,5 +404,12 @@ This project has domain-specific skills available. You MUST activate the relevan
 - This project uses Pest for testing. Create tests: `php artisan make:test --pest {name}`.
 - Run tests: `php artisan test --compact` or filter: `php artisan test --compact --filter=testName`.
 - Do NOT delete tests without approval.
+
+=== spatie/laravel-medialibrary rules ===
+
+## Media Library
+
+- `spatie/laravel-medialibrary` associates files with Eloquent models, with support for collections, conversions, and responsive images.
+- Always activate the `medialibrary-development` skill when working with media uploads, conversions, collections, responsive images, or any code that uses the `HasMedia` interface or `InteractsWithMedia` trait.
 
 </laravel-boost-guidelines>

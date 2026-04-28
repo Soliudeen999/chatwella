@@ -22,3 +22,5 @@
 Homestead.json
 Homestead.yaml
 Thumbs.db
+/socialhelper
+react_reverb_web_socket.ts
